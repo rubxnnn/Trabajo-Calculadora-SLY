@@ -4,7 +4,6 @@ from sly import Lexer, Parser
 # True: usa el orden de los ejemplos 2, 5 y 6 del PDF.
 EJEMPLOS_PDF = False
 
-
 class Permutacion:
     def __init__(self, destinos=None):
         self.destinos = {} if destinos is None else destinos
@@ -17,7 +16,7 @@ class Permutacion:
             if origen != final:
                 destinos[origen] = final
         return Permutacion(destinos)
-
+    
     def ciclos(self):
         visitados = set()
         for inicio in sorted(self.destinos):
@@ -40,19 +39,18 @@ class Permutacion:
                 for i, elemento in enumerate(ciclo):
                     destinos[elemento] = ciclo[(i + paso) % len(ciclo)]
         return Permutacion(destinos)
-
+    
 def desde_ciclo(elementos):
     destinos = {}
     if len(elementos) < 2:
         return Permutacion()
-
+    
     for i, elemento in enumerate(elementos):
         if elemento in destinos:
             raise ValueError(f"El elemento {elemento} esta repetido en el mismo ciclo.")
         siguiente = elementos[(i + 1) % len(elementos)]
         destinos[elemento] = siguiente
     return Permutacion(destinos)
-
 
 def imprimir_bonito(permutacion):
     partes = []
@@ -63,7 +61,6 @@ def imprimir_bonito(permutacion):
         print("=", "".join(partes))
     else:
         print("= 1")
-
 
 class PsLexer(Lexer):
     tokens = {CIFRA, UNO, FIN}
@@ -76,26 +73,26 @@ class PsLexer(Lexer):
         if t.value == 1:
             t.type = "UNO"
         return t
-
+    
     @_(r"\n")
     def FIN(self, t):
         self.lineno += 1
         return t
-
+    
     def error(self, t):
         raise ValueError(f"Caracter no valido: {t.value[0]!r}.")
-
+    
 class PsParser(Parser):
     tokens = PsLexer.tokens
 
     @_('producto FIN')
     def linea(self, p):
         return p.producto
-
+    
     @_('potencia')
     def producto(self, p):
         return p.potencia
-
+    
     @_('producto "*" potencia')
     def producto(self, p):
         izquierda = p.producto  # Lo que hay antes del *
@@ -104,58 +101,58 @@ class PsParser(Parser):
         if EJEMPLOS_PDF:
             return derecha.multiplicar(izquierda)
         return izquierda.multiplicar(derecha)
-
+    
     @_('base')
     def potencia(self, p):
         return p.base
-
+    
     @_('potencia "^" entero')
     def potencia(self, p):
         # P^2^3 significa (P^2)^3, como en el ejemplo del proyecto
         return p.potencia.elevar(p.entero)
-
+    
     @_('numero')
     def entero(self, p):
         return p.numero
-
+    
     @_('"-" numero')
     def entero(self, p):
         return -p.numero
-
+    
     @_('CIFRA', 'UNO')
     def numero(self, p):
         return p[0]
-
+    
     @_('UNO')
     def base(self, p):
         return Permutacion()
-
+    
     @_('"(" CIFRA ")"')
     def base(self, p):
         return desde_ciclo([p.CIFRA])
-
+    
     @_('"(" lista ")"')
     def base(self, p):
         return desde_ciclo(p.lista)
-
+    
     @_('"(" producto ")"')
     def base(self, p):
         return p.producto
-
+    
     @_('numero "," numero')
     def lista(self, p):
         return [p.numero0, p.numero1]
-
+    
     @_('lista "," numero')
     def lista(self, p):
         p.lista.append(p.numero)
         return p.lista
-
+    
     def error(self, t):
         if t is None or t.type == "FIN":
             raise ValueError("Expresion incompleta al final de la linea.")
         raise ValueError(f"Simbolo inesperado: {t.value!r}.")
-
+    
 def tokens_de_linea(lexer, texto):
     anterior = None
     for token in lexer.tokenize(texto.rstrip("\r\n") + "\n"):
@@ -167,7 +164,7 @@ def tokens_de_linea(lexer, texto):
 def main():
     lexer = PsLexer()
     parser = PsParser()
-
+    
     ejemplos = """(1,2,3,4)^2
 ((6,9)*(3,9))^2
 (6,9)^2*(3,9)^2
@@ -183,8 +180,7 @@ def main():
         try:
             imprimir_bonito(parser.parse(tokens_de_linea(lexer, ejemplo)))
         except ValueError as error:
-            # Si hay un error, descartamos esta cuenta y seguimos con la siguiente.
+            # Si hay un error, descartamos esta cuenta y seguimos con la siguiente
             print(f"Error: {error}")
-
-
+            
 main()
