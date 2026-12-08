@@ -183,6 +183,7 @@ def main():
         try:
             imprimir_bonito(parser.parse(tokens_de_linea(lexer, ejemplo)))
         except ValueError as error:
+            # Si hay un error, descartamos esta cuenta y seguimos con la siguiente.
             print(f"Error: {error}")
 
 
