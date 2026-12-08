@@ -180,7 +180,10 @@ def main():
 
     for ejemplo in ejemplos.splitlines():
         print(ejemplo)
-        imprimir_bonito(parser.parse(tokens_de_linea(lexer, ejemplo)))
+        try:
+            imprimir_bonito(parser.parse(tokens_de_linea(lexer, ejemplo)))
+        except ValueError as error:
+            print(f"Error: {error}")
 
 
 main()
