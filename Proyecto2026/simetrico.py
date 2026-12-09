@@ -29,7 +29,7 @@ class Permutacion:
                 ciclo.append(actual)
                 actual = self.destinos[actual]
             yield ciclo
-
+            
     def elevar(self, exponente):
         destinos = {}
         for ciclo in self.ciclos():
@@ -173,7 +173,11 @@ def main():
 (1,2,3,4,5)*(10,9,8,7,6)*(1,13)*(2,7,4)*(3,12,8)*((1,2,3,4,5)*(10,9,8,7,6))^-1
 (1,9,15,12,3,7,21,6,2,24,10,8)^3
 (1,9,15,12,3,7,21,6,2,24,10,8)^2^3
-(1,9,15,12,3,7,21,6,2,24,10,8)^8"""
+(1,9,15,12,3,7,21,6,2,24,10,8)^8
+(4, 12, 5, 3, 12)
+(1, 2 3)
+(1, 2, @3)
+"""
 
     for ejemplo in ejemplos.splitlines():
         print(ejemplo)
@@ -182,5 +186,5 @@ def main():
         except ValueError as error:
             # Si hay un error, descartamos esta cuenta y seguimos con la siguiente
             print(f"Error: {error}")
-            
+
 main()
