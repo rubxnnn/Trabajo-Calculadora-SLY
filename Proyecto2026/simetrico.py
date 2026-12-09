@@ -165,7 +165,8 @@ def main():
     lexer = PsLexer()
     parser = PsParser()
     
-    ejemplos = """(1,2,3,4)^2
+    ejemplos = """
+    (1,2,3,4)^2
 ((6,9)*(3,9))^2
 (6,9)^2*(3,9)^2
 (3,11,24,2)^-1
@@ -179,7 +180,7 @@ def main():
 (1, 2, @3)
 """
 
-    for ejemplo in ejemplos.splitlines():
+    for ejemplo in ejemplos.strip().splitlines():
         print(ejemplo)
         try:
             imprimir_bonito(parser.parse(tokens_de_linea(lexer, ejemplo)))
@@ -187,4 +188,5 @@ def main():
             # Si hay un error, descartamos esta cuenta y seguimos con la siguiente
             print(f"Error: {error}")
 
-main()
+if __name__ == "__main__":
+    main()
