@@ -1,8 +1,9 @@
 from sly import Lexer, Parser
 
 # False: A * B aplica primero A y despues B, como en la nota final.
-# True: usa el orden de los ejemplos 2, 5 y 6 del PDF.
+# True: usa el orden de los ejemplos 2, 5 y 6 del PDF
 EJEMPLOS_PDF = False
+
 
 class Permutacion:
     def __init__(self, destinos=None):
@@ -16,7 +17,7 @@ class Permutacion:
             if origen != final:
                 destinos[origen] = final
         return Permutacion(destinos)
-    
+
     def ciclos(self):
         visitados = set()
         for inicio in sorted(self.destinos):
@@ -29,28 +30,30 @@ class Permutacion:
                 ciclo.append(actual)
                 actual = self.destinos[actual]
             yield ciclo
-            
+
     def elevar(self, exponente):
         destinos = {}
         for ciclo in self.ciclos():
-            # Un exponente negativo recorre el ciclo en sentido inverso
+            #Un exponente negativo recorre el ciclo en sentido inverso
             paso = exponente % len(ciclo)
             if paso:
                 for i, elemento in enumerate(ciclo):
                     destinos[elemento] = ciclo[(i + paso) % len(ciclo)]
         return Permutacion(destinos)
-    
+
+
 def desde_ciclo(elementos):
     destinos = {}
     if len(elementos) < 2:
         return Permutacion()
-    
+
     for i, elemento in enumerate(elementos):
         if elemento in destinos:
             raise ValueError(f"El elemento {elemento} esta repetido en el mismo ciclo.")
         siguiente = elementos[(i + 1) % len(elementos)]
         destinos[elemento] = siguiente
     return Permutacion(destinos)
+
 
 def imprimir_bonito(permutacion):
     partes = []
@@ -62,111 +65,154 @@ def imprimir_bonito(permutacion):
     else:
         print("= 1")
 
+
 class PsLexer(Lexer):
-    tokens = {CIFRA, UNO, FIN}
+    tokens = {CIFRA, UNO, FIN, ERROR}
     literals = {",", "(", ")", "*", "-", "^"}
     ignore = " \t\r"
 
+    def tokenize(self, text, lineno=1, index=0):
+        if not text.endswith("\n"):
+            text += "\n"
+        return super().tokenize(text, lineno, index)
+
     @_(r"[0-9]+")
     def CIFRA(self, t):
-        t.value = int(t.value)
+        try:
+            t.value = int(t.value)
+        except ValueError:
+            t.type = "ERROR"
+            t.value = "Numero demasiado largo."
+            return t
         if t.value == 1:
             t.type = "UNO"
         return t
-    
+
     @_(r"\n")
     def FIN(self, t):
+        inicio = self.text.rfind("\n", 0, t.index) + 1
+        t.value = self.text[inicio:t.index].strip()
         self.lineno += 1
         return t
-    
+
     def error(self, t):
-        raise ValueError(f"Caracter no valido: {t.value[0]!r}.")
-    
+        t.value = f"Caracter no valido: {t.value[0]!r}."
+        self.index += 1
+        return t
+
+
 class PsParser(Parser):
     tokens = PsLexer.tokens
+    debugfile = "salida.out"
+    mensaje = None
 
-    @_('producto FIN')
+    @_("", "retahila linea")
+    def retahila(self, p):
+        if len(p) == 2 and p.linea is not None:
+            imprimir_bonito(p.linea)
+            return p.linea
+
+    @_('expr FIN', 'error FIN', 'inicio_invalido FIN', 'inicio_invalido error FIN')
     def linea(self, p):
-        return p.producto
-    
+        if __name__ == "__main__":
+            print(p.FIN)
+        if self.mensaje:
+            #Descartamos la cuenta incorrecta y seguimos en la siguiente linea
+            print(f"Error: {self.mensaje}")
+            self.mensaje = None
+            self.errok()
+            return None
+        return p[0]
+
+    @_('FIN')
+    def linea(self, p):
+        return None
+
+    @_('CIFRA', '","', '")"', '"*"', '"^"', '"-"')
+    def inicio_invalido(self, p):
+        self.mensaje = f"Simbolo inesperado: {p[0]!r}."
+
+    @_('ERROR')
+    def inicio_invalido(self, p):
+        self.mensaje = p.ERROR
+
     @_('potencia')
-    def producto(self, p):
+    def expr(self, p):
         return p.potencia
-    
-    @_('producto "*" potencia')
-    def producto(self, p):
-        izquierda = p.producto  # Lo que hay antes del *
+
+    @_('expr "*" potencia')
+    def expr(self, p):
+        izquierda = p.expr      # Lo que hay antes del *
         derecha = p.potencia    # Lo que hay despues del *
 
+        if izquierda is None or derecha is None:
+            return None
         if EJEMPLOS_PDF:
             return derecha.multiplicar(izquierda)
         return izquierda.multiplicar(derecha)
-    
+
     @_('base')
     def potencia(self, p):
         return p.base
-    
+
     @_('potencia "^" entero')
     def potencia(self, p):
-        # P^2^3 significa (P^2)^3, como en el ejemplo del proyecto
-        return p.potencia.elevar(p.entero)
-    
+        #P^2^3 significa (P^2)^3, como en el ejemplo del proyecto
+        if p.potencia is not None:
+            return p.potencia.elevar(p.entero)
+
     @_('numero')
     def entero(self, p):
         return p.numero
-    
+
     @_('"-" numero')
     def entero(self, p):
         return -p.numero
-    
+
     @_('CIFRA', 'UNO')
     def numero(self, p):
         return p[0]
-    
+
     @_('UNO')
     def base(self, p):
         return Permutacion()
-    
+
     @_('"(" CIFRA ")"')
     def base(self, p):
         return desde_ciclo([p.CIFRA])
-    
+
     @_('"(" lista ")"')
     def base(self, p):
-        return desde_ciclo(p.lista)
-    
-    @_('"(" producto ")"')
+        try:
+            return desde_ciclo(p.lista)
+        except ValueError as error:
+            self.mensaje = str(error)
+
+    @_('"(" expr ")"')
     def base(self, p):
-        return p.producto
-    
+        return p.expr
+
     @_('numero "," numero')
     def lista(self, p):
         return [p.numero0, p.numero1]
-    
+
     @_('lista "," numero')
     def lista(self, p):
         p.lista.append(p.numero)
         return p.lista
-    
+
     def error(self, t):
         if t is None or t.type == "FIN":
-            raise ValueError("Expresion incompleta al final de la linea.")
-        raise ValueError(f"Simbolo inesperado: {t.value!r}.")
-    
-def tokens_de_linea(lexer, texto):
-    anterior = None
-    for token in lexer.tokenize(texto.rstrip("\r\n") + "\n"):
-        if anterior in {"CIFRA", "UNO"} and token.type in {"CIFRA", "UNO"}:
-            raise ValueError("Falta una coma entre los elementos del ciclo.")
-        yield token
-        anterior = token.type
+            self.mensaje = "Expresion incompleta al final de la linea."
+        elif t.type == "ERROR":
+            self.mensaje = t.value
+        elif t.type in ("CIFRA", "UNO"):
+            self.mensaje = "Falta una coma entre los elementos del ciclo."
+        else:
+            self.mensaje = f"Simbolo inesperado: {t.value!r}."
 
-def main():
-    lexer = PsLexer()
-    parser = PsParser()
-    
-    ejemplos = """
-    (1,2,3,4)^2
+
+codigo = """(1,2,3,4)^2
 ((6,9)*(3,9))^2
 (6,9)^2*(3,9)^2
 (3,11,24,2)^-1
@@ -180,13 +226,5 @@ def main():
 (1, 2, @3)
 """
 
-    for ejemplo in ejemplos.strip().splitlines():
-        print(ejemplo)
-        try:
-            imprimir_bonito(parser.parse(tokens_de_linea(lexer, ejemplo)))
-        except ValueError as error:
-            # Si hay un error, descartamos esta cuenta y seguimos con la siguiente
-            print(f"Error: {error}")
-
 if __name__ == "__main__":
-    main()
+    PsParser().parse(PsLexer().tokenize(codigo))
